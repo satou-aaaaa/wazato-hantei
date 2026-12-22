@@ -18,7 +18,7 @@
     cova: ["Cova ら (2021) Estimating the Reproducibility of Experimental Philosophy", "https://doi.org/10.1007/s13164-018-0400-9"],
   };
   // 原典の数（ゲームの中の数はここからだけ出す。QA は別に書いた表とくらべる）
-  const PAPER = { bad: 82, good: 23, n1: 78, bad2: 77, good2: 30, n2: 42, blame: "4.8", praise: "1.4", rep: 40 };
+  const PAPER = { bad: 82, good: 23, n1: 78, bad2: 77, good2: 30, n2: 42, blame: "4.8", praise: "1.4", rep: 40, r: ".53" };
 
   // part:ri:begin（shared-workflows の template/parts/data/ri.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   const ri = (R, a, b) => a + Math.floor(R() * (b - a + 1));
@@ -163,12 +163,19 @@
     e30: { name: pc(PAPER.good2), sub: "10人に3人ほど" },
     e77: { name: pc(PAPER.bad2), sub: "4人に3人ほど" },
     e50: { name: "50%", sub: "半分ほど" },
+    r53: { name: PAPER.r, sub: "ほどほどに強い、同じ向きのつながり" },
+    r05: { name: ".05", sub: "ほとんどつながりがない" },
+    r95: { name: ".95", sub: "ほぼぴったり重なる" },
+    ranA: { name: "人のちがいをならす", sub: "どちらの話の人も、同じような人になる" },
+    ranB: { name: "読む話を選べる", sub: "好きな話を選んでもらう" },
+    ranC: { name: "早く終わる", sub: "人数が少なくてすむ" },
   };
   const P_OPTS = [pc(PAPER.bad), pc(PAPER.good), "50%"];
   const scOf = (R) => POOL[ri(R, 0, POOL.length - 1)];
   // 話を見せる問い：q は話の4行
   const withStory = (sc, v, form) => ({ lines: story(sc, v, form), q: story(sc, v, form).join(""), mk: sc.mk, media: `${sc.pl}の話`, scid: sc.id, val: v });
 
+  const FRESH_FROM = "2026-12-24"; // 2026-12-24 から、上級の種類を足して前の日と重ならないよう回して選ぶ（足した種類は since で、過去の日の問題を変えない）
   const K = (id, lv, src, name, look, key, why, make) => ({ id, lv, src: [src], name, look, key, why, make });
   const KEY_KNOBE = `悪い副作用の話では${PAPER.bad}%、よい副作用の話では${PAPER.good}%が「わざと」と答えた（Knobe 2003）。`;
   const KEY_SEME = `責める強さの平均は${PAPER.blame}、ほめる強さの平均は${PAPER.praise}（0〜6。2つの実験を合わせて）。`;
@@ -229,10 +236,20 @@
       (R) => ({ ...withStory(scOf(R), "b"),
         ask: "別の話の2つ目の実験。悪い話で「わざと」は？", opts: shuffle(R, [pc(PAPER.bad2), pc(PAPER.good2), "50%"]), ans: pc(PAPER.bad2),
         grp: "e30", g2: ["e77", "e30", "e50"], ask2: "では、よい話では？", gwhy: `よい話では${PAPER.good2}%。1つ目の実験（${PAPER.bad}%・${PAPER.good}%）と同じ向きです。` })),
+    Object.assign(K("soukan", 2, "knobe", "責める・ほめる強さと「わざと」", "強く責める・ほめるほど「わざと」と答えやすい。", `責める・ほめる強さと「わざと」の答えの相関は ${PAPER.r}（0〜6の強さ。2つの実験を合わせて）。`,
+      `Knobe（2003）は、責める・ほめる強さと「わざと」の答えに同じ向きの相関（${PAPER.r}）を見つけました。理由までは、これだけでは決まりません。`,
+      (R) => ({ ...withStory(scOf(R), R() < 0.5 ? "b" : "g"),
+        ask: "責める・ほめる強さと「わざと」の答えは？", opts: shuffle(R, ["強いほど「わざと」が多い", "つながりはなかった", "強いほど「わざとじゃない」が多い"]), ans: "強いほど「わざと」が多い",
+        grp: "r53", g2: ["r53", "r05", "r95"], ask2: "そのつながりの強さ（相関）は？", gwhy: `相関は${PAPER.r}。同じ向きですが、ぴったり重なるほどではありません。` })), { since: FRESH_FROM }),
+    Object.assign(K("wariate", 2, "knobe", "実験の人の分け方", "悪い話・よい話は、どちらか一方だけ読んだ。", "公園の人は、悪い話かよい話のどちらか一方に、ランダムに分けられた。",
+      "Knobe（2003）の実験では、公園にいた人がランダムに、悪い話かよい話のどちらか一方を読みました。",
+      (R) => ({ ...withStory(scOf(R), R() < 0.5 ? "b" : "g"),
+        ask: "実験で、公園の人はどう分けられた？", opts: shuffle(R, ["ランダムに、どちらか一方", "全員が両方の話を読んだ", "年れいの順に分けた"]), ans: "ランダムに、どちらか一方",
+        grp: "ranA", g2: ["ranA", "ranB", "ranC"], ask2: "ランダムに分けると、何がよい？", gwhy: "くじのように決めると、読む人のちがいが2つの話にならされます。" })), { since: FRESH_FROM }),
   ];
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
   const kindsOf = (lv, date) => KINDS.filter((k) => k.lv === lv && (!date || !k.since || k.since <= date)).map((k) => k.id);
-  const FACT = ["ninzu", "yarinaoshi", "futatsume"]; // 実験そのものの数を聞く問い（話は形の例として見せる）
+  const FACT = ["ninzu", "yarinaoshi", "futatsume", "soukan", "wariate"]; // 実験そのものの数を聞く問い（話は形の例として見せる）
 
   // part:seedOf:begin（shared-workflows の template/parts/data/seedOf.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function seedOf(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -250,11 +267,17 @@
   }
   const keyOf = (P) => `${P.kind}:${P.lines.join("")}:${P.opts.slice().sort().join("/")}:${P.ask2}`;
 
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  // 上級が前の日の上級と同じ種類 69%（3種類から1日3つ）。むずかしい6種類にして回して選ぶ。今日のむずかしい1問は上級の3種類のほかから。過去の日の問題は変えない
+  const hardWin = (date) => hardPick(date, kindsOf(2, date), kindsOf(1, date), 3);
   function dailyTags(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0, date), 2), n = pickN(R, kindsOf(1, date), 2), h = pickN(R, kindsOf(2, date), 1);
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0, date), 2), n = pickN(R, kindsOf(1, date), 2), h = pickN(R, date >= FRESH_FROM ? kindsOf(2, date).filter((x) => !hardWin(date).includes(x)) : kindsOf(2, date), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
   function hardTags(date) {
+    if (date >= FRESH_FROM) return hardWin(date).map((id, i) => `${id}|${date}:h${i}`);
     const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2, date).filter((x) => x !== dh), 3);
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
