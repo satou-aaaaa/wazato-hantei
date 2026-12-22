@@ -25,7 +25,9 @@ const PIN = "nerai:gaito:g:kawa:g"; // 第1回の1問目と判定の1話目（�
 // 出典：Knobe (2003) Analysis 63(3): 190-194（1つ目の実験 78人：悪い副作用 82%・よい副作用 23% が「わざと」。2つ目の実験 42人：77%・30%。
 // 責める強さの平均 4.8・ほめる強さの平均 1.4（0〜6、2つの実験を合わせて）。マンハッタンの公園にいた人）、
 // Cova ら (2021) Review of Philosophy and Psychology 12: 9-44（40本をやり直し、およそ7割で同じ結果。Knobe 2003 は再現できた）。2026-11-27 に読んだ
-const TB = { bad: "82%", good: "23%", bad2: "77%", good2: "30%", n1: "78人", blame: "4.8", praise: "1.4", rep: "同じ向きの差が出た" };
+const TB = { bad: "82%", good: "23%", bad2: "77%", good2: "30%", n1: "78人", blame: "4.8", praise: "1.4", rep: "同じ向きの差が出た", r: ".53", soukan: "強いほど「わざと」が多い", wariate: "ランダムに、どちらか一方" };
+// 2026-12-22 追加（2026-12-24 以降の日から出す2つ）：Knobe (2003) の本文を読んだ：責め・ほめの強さと「わざと」の判断の相関 r(120)=.53（正の向き）、
+// 参加者は公園で、悪い話かよい話のどちらか一方にランダムに分けられた（78人・42人）。
 const formOf = (lines) => (!lines[1].includes("それと、") ? "unk" : lines[2].includes("のもいい") ? "aim" : "same");
 const TBK = {
   nerai: (P, sc) => [sc.an, "fuku"],
@@ -38,6 +40,8 @@ const TBK = {
   ninzu: () => [TB.n1, "koen"],
   yarinaoshi: () => [TB.rep, "r70"],
   futatsume: () => [TB.bad2, "e30"],
+  soukan: () => [TB.soukan, "r53"],
+  wariate: () => [TB.wariate, "ranA"],
 };
 {
   const bad = {}, seen = {}, N = 3000;
@@ -63,21 +67,21 @@ const TBK = {
     }
   }
   // 2段目の答えは id だけでなく、画面に出る名前も原典の表とくらべる（CodeRabbit #1）
-  const NAME = { p23: TB.good, p82: TB.bad, s14: TB.praise, s48: TB.blame, e30: TB.good2, r70: "およそ7割", koen: "公園", fuku: "副作用", blame: "悪いことは責めたくなる", tell: "副作用を先に伝える", care: "「どうでもいい」と言う", none: "変えなくてよい" };
+  const NAME = { p23: TB.good, p82: TB.bad, s14: TB.praise, s48: TB.blame, e30: TB.good2, r70: "およそ7割", koen: "公園", r53: TB.r, fuku: "副作用", blame: "悪いことは責めたくなる", tell: "副作用を先に伝える", care: "「どうでもいい」と言う", none: "変えなくてよい" };
   const badName = Object.entries(NAME).filter(([g, n]) => !G.GROUPS[g] || G.GROUPS[g].name !== n).map(([g]) => g);
   const dupName = G.KINDS.filter((k) => { const P = G.make(`${k.id}|nm`); return new Set(P.g2.map((g) => G.GROUPS[g].name)).size !== P.g2.length; }).map((k) => k.id);
   check("2段目の答えの名前が原典の表どおり（23%・82%・1.4・4.8・30%・およそ7割・公園）・同じ名前の選び肢が無い", !badName.length && !dupName.length, badName.concat(dupName).join(","));
   check(`問題：${G.KINDS.length}種類×${N}問で、選び肢3つ・答えは1つ・答えと2段目が原典の数と話の形どおり・出典がある`, Object.keys(bad).length === 0, JSON.stringify(bad));
   const total = Object.values(seen).reduce((a, s) => a + s.size, 0), few = G.KINDS.filter((k) => !G.FACT.includes(k.id) && seen[k.id].size < 12).map((k) => `${k.id}:${seen[k.id].size}`);
   check("問題の数：全部で300通り以上・話を使う種類は12通り以上（好きなだけ遊んでも同じ問題が続かない。game-dev.md F6）", total >= 300 && few.length === 0, `${total}通り ${few.join(",")}`);
-  check("問題：種類は10（やさしい3・ふつう3・むずかしい4）", G.KINDS.length === 10 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "3,3,4");
+  check("問題：種類は12（やさしい3・ふつう3・むずかしい6。むずかしい2つは2026-12-24 から）", G.KINDS.length === 12 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "3,3,6" && G.kindsOf(2, "2026-12-23").length === 4 && G.kindsOf(2, "2026-12-24").length === 6);
   const kw = new Set([...Array(300)].map((_, j) => formOf(G.make(`kawari|f${j}`).lines)));
   check("形くらべの問いは、同じ形・聞いていない・ねらっていたの3つとも出る", kw.size === 3, [...kw].join());
   const longWhy = [], longLook = [], longOpt = [];
   for (const k of G.KINDS) { if ([...k.why].length > 100) longWhy.push(k.id); if ([...k.look].length > 45 || [...k.key].length > 60) longLook.push(k.id); for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); for (const o of P.opts) if ([...o].length > 20) longOpt.push(o); for (const l of P.lines) if ([...l].length > 45) longOpt.push(l); if ([...P.ask].length > 30) longOpt.push(P.ask); } }
   check("説明は100字以内・ヒントは45字・60字以内・選び肢は20字以内・話の1行は45字以内・問いは30字以内（やさしい日本語。一文を短く）", !longWhy.length && !longLook.length && !longOpt.length, longWhy.concat(longLook, longOpt.slice(0, 3)).join(","));
   check("出典は Knobe (2003) と Cova ら (2021) の2つだけ（DOI）・どの種類にも出典がある", Object.keys(G.SRC).length === 2 && G.SRC.knobe[1] === "https://doi.org/10.1111/1467-8284.00419" && G.SRC.cova[1] === "https://doi.org/10.1007/s13164-018-0400-9" && G.KINDS.every((k) => k.src.length === 1 && G.SRC[k.src[0]]));
-  check("原典の数：data.js の PAPER が原典の表と同じ（82・23・78・77・30・42・4.8・1.4・40）", JSON.stringify(G.PAPER) === JSON.stringify({ bad: 82, good: 23, n1: 78, bad2: 77, good2: 30, n2: 42, blame: "4.8", praise: "1.4", rep: 40 }));
+  check("原典の数：data.js の PAPER が原典の表と同じ（82・23・78・77・30・42・4.8・1.4・40）", JSON.stringify(G.PAPER) === JSON.stringify({ bad: 82, good: 23, n1: 78, bad2: 77, good2: 30, n2: 42, blame: "4.8", praise: "1.4", rep: 40, r: ".53" }));
   const nums = new Set((readFileSync(path.join(root, "data.js"), "utf8").replace(/\/\/.*$/gm, "").match(/\d+(?:\.\d+)?%|\d+人|\d+\.\d/g) || []));
   check("data.js に原典に無い数（%・人・小数）を書かない（選び肢の50%・1000人・3.0 は、まちがいの選び肢）", [...nums].every((x) => ["82%", "23%", "77%", "30%", "50%", "78人", "42人", "1000人", "4.8", "1.4", "3.0", "0.5", "5人", "4人", "1人", "10人", "3人"].includes(x)), [...nums].join(","));
 }
@@ -120,6 +124,16 @@ const TBK = {
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check(`2か月のうちに${G.KINDS.length}種類が全部出る・前の日と同じ組の日が少ない`, cover.size === G.KINDS.length && sameAsPrev < 40, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  {
+    // 上級が前の日の上級と同じ種類にならない（2026-12-24 以降。2026-12-22 に 69%）・過去の日は変えない
+    const hh = (str) => { let x = 2166136261; for (const c of str) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
+    let past = ""; for (let i = 0; i < 27; i++) { const d = new Date(Date.parse("2026-11-27") + i * 864e5).toISOString().slice(0, 10); past += JSON.stringify([G.dailyTags(d), G.hardTags(d)]); }
+    check("過去の日（2026-11-27〜12-23）の今日の5問と上級が作ったときのまま", hh(past) === "ff83c3dd", hh(past));
+    let ov = 0, tot = 0, pv = null; const dlist = [];
+    for (let i = 0; i < 365 * 3; i++) { const d = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10), k = G.hardTags(d).map((t) => t.split("|")[0]); dlist.push(k); if (pv) for (const x of k) { tot++; if (pv.includes(x)) ov++; } pv = k; }
+    check(`上級が前の日の上級と同じ種類の割合が15%以下（2026-12-24 以降の3年分）`, ov / tot <= 0.15, `${ov}/${tot}`);
+    check("上級に出るむずかしい種類は6つ・どれも出る", new Set(dlist.flat()).size === 6);
+  }
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-27 に作ったもの）
   const P0 = G.make(G.dailyTags("2026-11-27")[0]);
   check("第1回（2026-11-27）の1問目と判定の1話目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.scid}:${P0.val}:${G.judgeOf("2026-11-27")[0]}` === PIN, `${P0.kind}:${P0.scid}:${P0.val}:${G.judgeOf("2026-11-27")[0]}`);
